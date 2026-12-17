@@ -1,8 +1,49 @@
 import json
 import os
+import time
 from pathlib import Path
 from google import genai
 from google.genai import types
+
+
+def generate_with_fallback(client: genai.Client, prompt: str) -> str:
+    env_model = os.environ.get("GEMINI_TEXT_MODEL", "").strip()
+    candidates = []
+    if env_model:
+        candidates.append(env_model)
+    for m in ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.5-flash"]:
+        if m not in candidates:
+            candidates.append(m)
+
+    last_error: Exception | None = None
+    for model_name in candidates:
+        for attempt in range(1, 4):
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        temperature=0.6,
+                    ),
+                )
+                text = (response.text or "").strip()
+                if text:
+                    print(f"Succeeded using model '{model_name}' on attempt {attempt}.")
+                    return text
+                raise RuntimeError("Empty response received from model.")
+            except Exception as exc:
+                last_error = exc
+                err_str = str(exc)
+                print(f"Model '{model_name}' attempt {attempt} failed: {err_str}")
+                # إذا كان الموديل غير متاح (404) ننتقل مباشرة للموديل التالي
+                if "404" in err_str or "NOT_FOUND" in err_str:
+                    break
+                # في حالة الضغط المؤقت (503 / 429 / UNAVAILABLE) ننتظر قليلاً ثم نعيد المحاولة
+                if attempt < 3:
+                    time.sleep(3 * attempt)
+
+    raise RuntimeError(f"All model attempts failed. Last error: {last_error}")
 
 
 def main() -> None:
@@ -56,18 +97,7 @@ def main() -> None:
 }}
 """
 
-    model_name = os.environ.get("GEMINI_TEXT_MODEL", "gemini-3.5-flash-lite")
-
-    response = client.models.generate_content(
-        model=model_name,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            temperature=0.6,
-        ),
-    )
-
-    raw_text = (response.text or "").strip()
+    raw_text = generate_with_fallback(client, prompt)
     storyboard = json.loads(raw_text)
 
     storyboard_path = out_dir / "storyboard.json"
