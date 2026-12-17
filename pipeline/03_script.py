@@ -56,8 +56,10 @@ def main() -> None:
 }}
 """
 
+    model_name = os.environ.get("GEMINI_TEXT_MODEL", "gemini-3.5-flash-lite")
+
     response = client.models.generate_content(
-        model="gemini-3.5-flash-lite",
+        model=model_name,
         contents=prompt,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
