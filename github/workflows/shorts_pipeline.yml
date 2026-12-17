@@ -1,0 +1,66 @@
+name: YouTube Shorts Animation Pipeline
+
+on:
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: "فكرة الفيديو (اتركه فارغاً لاستخدام config/topic_input.json)"
+        required: false
+        default: ""
+
+jobs:
+  build-short:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Install Python dependencies
+        run: pip install --upgrade pip && pip install -r requirements.txt
+
+      - name: Override topic if provided manually
+        if: ${{ inputs.topic != '' }}
+        env:
+          INPUT_TOPIC: ${{ inputs.topic }}
+        run: |
+          python - << 'EOF'
+          import json, os
+          from pathlib import Path
+          p = Path("config/topic_input.json")
+          data = json.loads(p.read_text(encoding="utf-8"))
+          data["topic"] = os.environ["INPUT_TOPIC"]
+          p.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+          EOF
+
+      - name: 03 - Generate Egyptian script and storyboard
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python pipeline/03_script.py
+
+      - name: 04 - Generate Egyptian voiceover and separate SRT
+        run: python pipeline/04_voice.py
+
+      - name: 05 - Generate AI character visuals
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python pipeline/05_visuals.py
+
+      - name: 06 - Assemble final vertical Short
+        run: python pipeline/06_assemble.py
+
+      - name: Upload video and separate SRT artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: youtube-short-output
+          path: |
+            runs/**/final_video.mp4
+            runs/**/subtitles.srt
+            runs/**/storyboard.json
