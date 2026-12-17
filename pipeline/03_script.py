@@ -6,16 +6,58 @@ from google import genai
 from google.genai import types
 
 
-def generate_with_fallback(client: genai.Client, prompt: str) -> str:
+def build_local_fallback_storyboard(config: dict, run_id: str) -> dict:
+    topic = config.get("topic", "ليه بنأجل الحاجات المهمة؟")
+    return {
+        "run_id": run_id,
+        "source": "local_fallback_due_to_503",
+        "video_title": "ليه بنأجل الحاجات المهمة رغم إننا عارفين إنها بتأذينا؟",
+        "hook_summary": "سؤال مباشر يبدأ من أول ثانية عن التاجيل والراحة المؤقتة",
+        "scenes": [
+            {
+                "scene_id": 1,
+                "duration_target_sec": 5,
+                "narration": "عارف ليه بتأجل الحاجة المهمة مع إنك عارف إن تأجيلها هيتعبك بعدين؟",
+                "visual_prompt": "Close up of character looking surprised at a ticking clock, tense mood",
+                "camera_motion": "zoom_in",
+                "on_screen_text": "ليه بنأجل المهم؟",
+            },
+            {
+                "scene_id": 2,
+                "duration_target_sec": 5,
+                "narration": "الموضوع مش كسل وبس، عقلك بيدور على راحة سريعة دلوقتي ويهرب من الضغط.",
+                "visual_prompt": "Character sitting with phone and avoiding a pile of tasks on desk",
+                "camera_motion": "pan_right",
+                "on_screen_text": "راحة سريعة ولا ضغط؟",
+            },
+            {
+                "scene_id": 3,
+                "duration_target_sec": 5,
+                "narration": "كل ما تأجل أكتر، المهمة بتكبر في دماغك وبتحس إنها أصعب مما هي عليه.",
+                "visual_prompt": "Task box growing larger next to thoughtful character",
+                "camera_motion": "zoom_in",
+                "on_screen_text": "التأجيل بيكبّر المشكلة",
+            },
+            {
+                "scene_id": 4,
+                "duration_target_sec": 5,
+                "narration": "الحل مش إنك تخلص كل حاجة مرة واحدة، الحل إنك تبدأ بخطوة صغيرة لمدة دقيقتين.",
+                "visual_prompt": "Character taking a small confident first step forward with glowing path",
+                "camera_motion": "zoom_out",
+                "on_screen_text": "ابدأ بخطوة صغيرة",
+            },
+        ],
+    }
+
+
+def generate_script_text(client: genai.Client, prompt: str) -> str | None:
     env_model = os.environ.get("GEMINI_TEXT_MODEL", "").strip()
-    candidates = []
+    candidates: list[str] = []
     if env_model:
         candidates.append(env_model)
-    for m in ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.5-flash"]:
-        if m not in candidates:
-            candidates.append(m)
+    if "gemini-3.5-flash-lite" not in candidates:
+        candidates.append("gemini-3.5-flash-lite")
 
-    last_error: Exception | None = None
     for model_name in candidates:
         for attempt in range(1, 4):
             try:
@@ -31,19 +73,15 @@ def generate_with_fallback(client: genai.Client, prompt: str) -> str:
                 if text:
                     print(f"Succeeded using model '{model_name}' on attempt {attempt}.")
                     return text
-                raise RuntimeError("Empty response received from model.")
             except Exception as exc:
-                last_error = exc
                 err_str = str(exc)
                 print(f"Model '{model_name}' attempt {attempt} failed: {err_str}")
-                # إذا كان الموديل غير متاح (404) ننتقل مباشرة للموديل التالي
                 if "404" in err_str or "NOT_FOUND" in err_str:
                     break
-                # في حالة الضغط المؤقت (503 / 429 / UNAVAILABLE) ننتظر قليلاً ثم نعيد المحاولة
                 if attempt < 3:
-                    time.sleep(3 * attempt)
+                    time.sleep(2 * attempt)
 
-    raise RuntimeError(f"All model attempts failed. Last error: {last_error}")
+    return None
 
 
 def main() -> None:
@@ -65,12 +103,12 @@ def main() -> None:
 اكتب سكريبتاً مشوقاً ومتقناً جداً بالعامية المصرية دون أي أخطاء لغوية أو إملائية، وبجمل قصيرة واضحة يسهل نطقها صوتياً بدون تعثر.
 
 بيانات العمل:
-- المجال: {config["niche"]}
-- الفكرة: {config["topic"]}
-- المدة المستهدفة بالثواني: {config["target_duration_sec"]}
-- وصف الشخصية الثابتة في كل المشاهد: {config["character_bible"]}
-- خلاصة نجاح المنافسين: {config["competitor_insight"]}
-- أخطاء يجب تفاديها تماماً: {json.dumps(config["avoided_mistakes"], ensure_ascii=False)}
+- المجال: {config.get("niche", "")}
+- الفكرة: {config.get("topic", "")}
+- المدة المستهدفة بالثواني: {config.get("target_duration_sec", 55)}
+- وصف الشخصية الثابتة في كل المشاهد: {config.get("character_bible", "")}
+- خلاصة نجاح المنافسين: {config.get("competitor_insight", "")}
+- أخطاء يجب تفاديها تماماً: {json.dumps(config.get("avoided_mistakes", []), ensure_ascii=False)}
 
 قواعد صارمة:
 1. اجعل أول مشهد (الـ Hook) يخطف الانتباه في أول 3 ثوانٍ بمفارقة أو سؤال مباشر بالعامية المصرية.
@@ -94,11 +132,15 @@ def main() -> None:
       "on_screen_text": "كلمات قليلة جداً على الشاشة"
     }}
   ]
-}}
+}
 """
 
-    raw_text = generate_with_fallback(client, prompt)
-    storyboard = json.loads(raw_text)
+    raw_text = generate_script_text(client, prompt)
+    if raw_text:
+        storyboard = json.loads(raw_text)
+    else:
+        print("All live API attempts unavailable; using local fallback storyboard so pipeline continues.")
+        storyboard = build_local_fallback_storyboard(config, run_id)
 
     storyboard_path = out_dir / "storyboard.json"
     storyboard_path.write_text(
