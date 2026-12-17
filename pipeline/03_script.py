@@ -7,7 +7,6 @@ from google.genai import types
 
 
 def build_local_fallback_storyboard(config: dict, run_id: str) -> dict:
-    topic = config.get("topic", "ليه بنأجل الحاجات المهمة؟")
     return {
         "run_id": run_id,
         "source": "local_fallback_due_to_503",
@@ -48,6 +47,54 @@ def build_local_fallback_storyboard(config: dict, run_id: str) -> dict:
             },
         ],
     }
+
+
+def build_prompt(config: dict, run_id: str) -> str:
+    niche = config.get("niche", "")
+    topic = config.get("topic", "")
+    duration = config.get("target_duration_sec", 55)
+    char_bible = config.get("character_bible", "")
+    insight = config.get("competitor_insight", "")
+    mistakes = json.dumps(config.get("avoided_mistakes", []), ensure_ascii=False)
+
+    schema_example = json.dumps(
+        {
+            "run_id": run_id,
+            "video_title": "عنوان جذاب قصير",
+            "hook_summary": "ملخص فكرة أول 3 ثوانٍ",
+            "scenes": [
+                {
+                    "scene_id": 1,
+                    "duration_target_sec": 5,
+                    "narration": "نص التعليق الصوتي بالعامية المصرية",
+                    "visual_prompt": "English prompt for the scene with consistent character",
+                    "camera_motion": "zoom_in",
+                    "on_screen_text": "كلمات قليلة جداً على الشاشة",
+                }
+            ],
+        },
+        ensure_ascii=False,
+        indent=2,
+    )
+
+    return (
+        "أنت كاتب سيناريو ومخرج أنيميشن محترف لفيديوهات YouTube Shorts بالعامية المصرية الطبيعية والسلسة.\n"
+        "اكتب سكريبتاً مشوقاً ومتقناً جداً بالعامية المصرية دون أي أخطاء لغوية أو إملائية، وبجمل قصيرة واضحة يسهل نطقها صوتياً بدون تعثر.\n\n"
+        "بيانات العمل:\n"
+        f"- المجال: {niche}\n"
+        f"- الفكرة: {topic}\n"
+        f"- المدة المستهدفة بالثواني: {duration}\n"
+        f"- وصف الشخصية الثابتة في كل المشاهد: {char_bible}\n"
+        f"- خلاصة نجاح المنافسين: {insight}\n"
+        f"- أخطاء يجب تفاديها تماماً: {mistakes}\n\n"
+        "قواعد صارمة:\n"
+        "1. اجعل أول مشهد (الـ Hook) يخطف الانتباه في أول 3 ثوانٍ بمفارقة أو سؤال مباشر بالعامية المصرية.\n"
+        "2. قسّم السكريبت إلى مشاهد مدة كل مشهد من 4 إلى 7 ثوانٍ بحيث يتناسب مجموعها مع المدة المستهدفة.\n"
+        "3. اجعل حقل narration مكتوباً بعامية مصرية متقنة ومريحة للنطق (تجنب الرموز الغريبة والإيموجي والاختصارات الإنجليزية غير المنطوقة).\n"
+        "4. اجعل حقل visual_prompt باللغة الإنجليزية ويبدأ دائماً بنفس الهوية والشخصية الموصوفة في character_bible مع وصف حركة أو تعبير مختلف لكل مشهد.\n"
+        "5. أخرج النتيجة بصيغة JSON صالحة فقط.\n\n"
+        f"البنية المطلوبة:\n{schema_example}\n"
+    )
 
 
 def generate_script_text(client: genai.Client, prompt: str) -> str | None:
@@ -97,43 +144,7 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     client = genai.Client(api_key=api_key)
-
-    prompt = f"""
-أنت كاتب سيناريو ومخرج أنيميشن محترف لفيديوهات YouTube Shorts بالعامية المصرية الطبيعية والسلسة.
-اكتب سكريبتاً مشوقاً ومتقناً جداً بالعامية المصرية دون أي أخطاء لغوية أو إملائية، وبجمل قصيرة واضحة يسهل نطقها صوتياً بدون تعثر.
-
-بيانات العمل:
-- المجال: {config.get("niche", "")}
-- الفكرة: {config.get("topic", "")}
-- المدة المستهدفة بالثواني: {config.get("target_duration_sec", 55)}
-- وصف الشخصية الثابتة في كل المشاهد: {config.get("character_bible", "")}
-- خلاصة نجاح المنافسين: {config.get("competitor_insight", "")}
-- أخطاء يجب تفاديها تماماً: {json.dumps(config.get("avoided_mistakes", []), ensure_ascii=False)}
-
-قواعد صارمة:
-1. اجعل أول مشهد (الـ Hook) يخطف الانتباه في أول 3 ثوانٍ بمفارقة أو سؤال مباشر بالعامية المصرية.
-2. قسّم السكريبت إلى مشاهد مدة كل مشهد من 4 إلى 7 ثوانٍ بحيث يتناسب مجموعها مع المدة المستهدفة.
-3. اجعل حقل `narration` مكتوباً بعامية مصرية متقنة ومريحة للنطق (تجنب الرموز الغريبة والإيموجي والاختصارات الإنجليزية غير المنطوقة).
-4. اجعل حقل `visual_prompt` باللغة الإنجليزية ويبدأ دائماً بنفس الهوية والشخصية الموصوفة في `character_bible` مع وصف حركة أو تعبير مختلف لكل مشهد.
-5. أخرج النتيجة بصيغة JSON صالحة فقط.
-
-البنية المطلوبة:
-{{
-  "run_id": "{run_id}",
-  "video_title": "عنوان جذاب قصير",
-  "hook_summary": "ملخص فكرة أول 3 ثوانٍ",
-  "scenes": [
-    {{
-      "scene_id": 1,
-      "duration_target_sec": 5,
-      "narration": "نص التعليق الصوتي بالعامية المصرية",
-      "visual_prompt": "English prompt for the scene with consistent character",
-      "camera_motion": "zoom_in",
-      "on_screen_text": "كلمات قليلة جداً على الشاشة"
-    }}
-  ]
-}
-"""
+    prompt = build_prompt(config, run_id)
 
     raw_text = generate_script_text(client, prompt)
     if raw_text:
