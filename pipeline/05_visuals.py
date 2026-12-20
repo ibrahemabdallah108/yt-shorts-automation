@@ -1,5 +1,6 @@
 import json
 import os
+import time
 from pathlib import Path
 from PIL import Image, ImageDraw
 from google import genai
@@ -9,53 +10,70 @@ WIDTH = 1080
 HEIGHT = 1920
 
 
-def generate_fallback_character_card(out_path: Path, scene_id: int, index: int) -> None:
+def generate_fallback_character_card(out_path: Path, index: int) -> None:
     palette = [
-        (20, 28, 46),
-        (32, 24, 48),
-        (18, 42, 44),
-        (44, 28, 24),
+        (22, 27, 46),
+        (36, 22, 48),
+        (16, 44, 46),
+        (46, 26, 20),
+    ]
+    accent_palette = [
+        (250, 204, 21),
+        (56, 189, 248),
+        (251, 146, 60),
+        (74, 222, 128),
     ]
     bg = palette[index % len(palette)]
+    accent = accent_palette[index % len(accent_palette)]
+
     img = Image.new("RGB", (WIDTH, HEIGHT), bg)
     draw = ImageDraw.Draw(img)
 
+    draw.ellipse((WIDTH // 2 - 360, HEIGHT // 2 - 360, WIDTH // 2 + 360, HEIGHT // 2 + 360), fill=accent)
+    draw.ellipse((WIDTH // 2 - 335, HEIGHT // 2 - 335, WIDTH // 2 + 335, HEIGHT // 2 + 335), fill=bg)
+
     cx, cy = WIDTH // 2, HEIGHT // 2 + 60
-    draw.ellipse((cx - 190, cy - 220, cx + 190, cy + 260), fill=(242, 198, 160))
-    draw.pieslice((cx - 205, cy - 245, cx + 205, cy - 40), start=180, end=360, fill=(35, 39, 54))
-    draw.ellipse((cx - 85, cy - 55, cx - 35, cy - 5), fill=(255, 255, 255))
-    draw.ellipse((cx + 35, cy - 55, cx + 85, cy - 5), fill=(255, 255, 255))
-    draw.ellipse((cx - 70, cy - 40, cx - 45, cy - 15), fill=(24, 24, 24))
-    draw.ellipse((cx + 45, cy - 40, cx + 70, cy - 15), fill=(24, 24, 24))
-    draw.arc((cx - 55, cy + 35, cx + 55, cy + 95), start=15, end=165, fill=(60, 40, 35), width=8)
-    draw.rounded_rectangle((cx - 230, cy + 250, cx + 230, cy + 560), radius=60, fill=(230, 126, 34))
+    draw.ellipse((cx - 195, cy - 225, cx + 195, cy + 265), fill=(242, 198, 160), outline=(18, 18, 24), width=8)
+    draw.pieslice((cx - 210, cy - 250, cx + 210, cy - 40), start=180, end=360, fill=(30, 34, 48), outline=(18, 18, 24), width=8)
+    draw.ellipse((cx - 90, cy - 60, cx - 32, cy - 4), fill=(255, 255, 255), outline=(18, 18, 24), width=6)
+    draw.ellipse((cx + 32, cy - 60, cx + 90, cy - 4), fill=(255, 255, 255), outline=(18, 18, 24), width=6)
+    draw.ellipse((cx - 72, cy - 42, cx - 46, cy - 16), fill=(20, 20, 26))
+    draw.ellipse((cx + 46, cy - 42, cx + 72, cy - 16), fill=(20, 20, 26))
+    draw.arc((cx - 58, cy + 35, cx + 58, cy + 98), start=15, end=165, fill=(60, 35, 30), width=9)
+    draw.rounded_rectangle((cx - 235, cy + 250, cx + 235, cy + 565), radius=65, fill=accent, outline=(18, 18, 24), width=8)
 
     img.save(out_path, format="PNG")
 
 
 def generate_ai_scene_image(client: genai.Client, prompt: str, out_path: Path, scene_id: int, idx: int) -> None:
-    try:
-        response = client.models.generate_content(
-            model="gemini-2.5-flash-image",
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                response_modalities=["IMAGE"],
-                image_config=types.ImageConfig(aspect_ratio="9:16"),
-            ),
-        )
-        for part in response.parts or []:
-            if getattr(part, "inline_data", None) and part.inline_data.data:
-                img_path = out_path.with_suffix(".raw")
-                img_path.write_bytes(part.inline_data.data)
-                with Image.open(img_path) as im:
-                    resized = im.convert("RGB").resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS)
-                    resized.save(out_path, format="PNG")
-                img_path.unlink(missing_ok=True)
-                return
-        raise RuntimeError("No image inline_data returned.")
-    except Exception as exc:
-        print(f"Warning: AI image fallback for scene {scene_id}: {exc}")
-        generate_fallback_character_card(out_path, scene_id, idx)
+    image_models = ["gemini-2.5-flash-image"]
+    for model_name in image_models:
+        for attempt in range(1, 3):
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        response_modalities=["IMAGE"],
+                        image_config=types.ImageConfig(aspect_ratio="9:16"),
+                    ),
+                )
+                for part in response.parts or []:
+                    if getattr(part, "inline_data", None) and part.inline_data.data:
+                        raw_path = out_path.with_suffix(".raw")
+                        raw_path.write_bytes(part.inline_data.data)
+                        with Image.open(raw_path) as im:
+                            resized = im.convert("RGB").resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS)
+                            resized.save(out_path, format="PNG")
+                        raw_path.unlink(missing_ok=True)
+                        return
+                raise RuntimeError("No image inline_data returned.")
+            except Exception as exc:
+                print(f"Warning: AI image attempt {attempt} failed for scene {scene_id}: {exc}")
+                if attempt < 2:
+                    time.sleep(2 * attempt)
+
+    generate_fallback_character_card(out_path, idx)
 
 
 def main() -> None:
@@ -79,8 +97,8 @@ def main() -> None:
         scene_id = int(scene["scene_id"])
         scene_prompt = scene.get("visual_prompt", "").strip()
         full_prompt = (
-            f"{character_bible}. {scene_prompt}. "
-            "Vertical 9:16 composition, high clarity, clean focal character, no watermarks, no text."
+            f"{character_bible}. Scene action and framing: {scene_prompt}. "
+            "Strict 9:16 vertical mobile composition, expressive storytelling, crisp outlines, no text, no watermarks."
         )
         target_png = assets_dir / f"scene_{scene_id:02d}.png"
         generate_ai_scene_image(client, full_prompt, target_png, scene_id, idx)
