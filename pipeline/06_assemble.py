@@ -27,26 +27,44 @@ def split_duration(duration_sec: float) -> list[float]:
 
 def build_motion_filter(motion: str, duration_sec: float) -> str:
     d = max(0.4, float(duration_sec))
+    # نرفع Canvas إلى 1.35x ثم نقص نافذة 1080x1920 متحركة بالزمن t (بالثواني)
+    up_w = int(WIDTH * 1.35)
+    up_h = int(HEIGHT * 1.35)
+    max_dx = up_w - WIDTH
+    max_dy = up_h - HEIGHT
+
+    # حركة تكبير/تصغير متدرجة عبر تغيير حجم الإطار المقتطع
     if motion == "zoom_out":
-        z_expr = f"1.32-0.26*(t/{d})"
-        x_expr = "iw/2-(iw/zoom/2)+sin(t*4.0)*18"
-        y_expr = "ih/2-(ih/zoom/2)+cos(t*3.2)*12"
-    elif motion == "pan_right":
-        z_expr = "1.26"
-        x_expr = f"(iw-iw/zoom)*(t/{d})"
-        y_expr = "ih/2-(ih/zoom/2)+sin(t*4.2)*22"
-    elif motion == "pan_left":
-        z_expr = "1.26"
-        x_expr = f"(iw-iw/zoom)*(1-(t/{d}))"
-        y_expr = "ih/2-(ih/zoom/2)+cos(t*4.2)*22"
+        # يبدأ من لقطة أقرب ويبتعد تدريجياً
+        cw = f"{WIDTH}+({up_w}-{WIDTH})*(t/{d})"
+        ch = f"{HEIGHT}+({up_h}-{HEIGHT})*(t/{d})"
     else:
-        z_expr = f"1.05+0.27*(t/{d})"
-        x_expr = "iw/2-(iw/zoom/2)+sin(t*4.0)*18"
-        y_expr = "ih/2-(ih/zoom/2)-cos(t*3.2)*12"
+        # zoom_in افتراضي: يبدأ أوسع ويقترب تدريجياً
+        cw = f"{up_w}-({up_w}-{WIDTH})*(t/{d})"
+        ch = f"{up_h}-({up_h}-{HEIGHT})*(t/{d})"
+
+    if motion == "pan_right":
+        cw = str(int(WIDTH * 1.15))
+        ch = str(int(HEIGHT * 1.15))
+        dx_limit = int(cw) - WIDTH
+        dy_limit = int(ch) - HEIGHT
+        x_expr = f"max(0,min({dx_limit},{dx_limit}*(t/{d})))"
+        y_expr = f"max(0,min({dy_limit},{dy_limit}*0.5+sin(t*4.2)*16))"
+    elif motion == "pan_left":
+        cw = str(int(WIDTH * 1.15))
+        ch = str(int(HEIGHT * 1.15))
+        dx_limit = int(cw) - WIDTH
+        dy_limit = int(ch) - HEIGHT
+        x_expr = f"max(0,min({dx_limit},{dx_limit}*(1-(t/{d}))))"
+        y_expr = f"max(0,min({dy_limit},{dy_limit}*0.5+cos(t*4.2)*16))"
+    else:
+        x_expr = f"max(0,min(iw-ow,(iw-ow)*0.5+sin(t*3.8)*16))"
+        y_expr = f"max(0,min(ih-oh,(ih-oh)*0.5+cos(t*3.2)*16))"
 
     return (
-        f"scale={WIDTH * 2}:{HEIGHT * 2}:flags=lanczos,"
-        f"zoompan=z='{z_expr}':x='{x_expr}':y='{y_expr}':d=1:s={WIDTH}x{HEIGHT}:fps={FPS},"
+        f"scale={up_w}:{up_h}:flags=lanczos,fps={FPS},"
+        f"crop=w='{cw}':h='{ch}':x='{x_expr}':y='{y_expr}',"
+        f"scale={WIDTH}:{HEIGHT}:flags=lanczos,"
         f"trim=duration={d:.3f},setpts=PTS-STARTPTS,format=yuv420p"
     )
 
