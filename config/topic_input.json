@@ -4,11 +4,11 @@
   "topic": "ليه بنأجل الحاجات المهمة رغم إننا عارفين إن ده بيأذينا؟",
   "target_duration_sec": 55,
   "egyptian_voice": "ar-EG-SalmaNeural",
-  "character_bible": "2D stylized Egyptian animation character, expressive eyes, warm color palette, clean dark-slate background, consistent outfit and proportions across scenes, no text inside image",
-  "competitor_insight": "الفيديوهات الناجحة بتدخل في صلب المشكلة في أول 3 ثواني، وتقسم الفكرة لنقطة واحدة واضحة كل 5 ثواني مع تشبيه واقعي من الحياة اليومية.",
+  "character_bible": "2D bold-outlined cartoon character, expressive eyes and clear emotions, vibrant contrasting colors with soft lighting and subtle atmospheric particles, consistent outfit and facial features across scenes, clean vertical 9:16 framing, no text inside image",
+  "competitor_insight": "الفيديوهات الناجحة بتدخل في صلب المشكلة في أول 3 ثواني، وتقسم الفكرة لنقاط قصيرة سريعة مع تغيير زاوية الرؤية وحركة مستمرة.",
   "avoided_mistakes": [
     "مقدمة طويلة أو ترحيب تقليدي قبل الفكرة",
     "استخدام فصحى رسمية ثقيلة أو جمل طويلة معقدة",
-    "مشهد ثابت ممل بدون حركة كاميرا أو تغير بصري"
+    "مشهد ثابت ممل بدون تقطيع أو حركة كاميرا واضحة"
   ]
 }
