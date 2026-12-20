@@ -46,6 +46,8 @@ jobs:
         run: python pipeline/03_script.py
 
       - name: 04 - Generate Egyptian voiceover and separate SRT
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python pipeline/04_voice.py
 
       - name: 05 - Generate AI character visuals
