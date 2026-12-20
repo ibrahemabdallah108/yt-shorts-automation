@@ -17,7 +17,7 @@ def build_local_fallback_storyboard(config: dict, run_id: str) -> dict:
                 "scene_id": 1,
                 "duration_target_sec": 5,
                 "narration": "عارف ليه بتأجل الحاجة المهمة مع إنك عارف إن تأجيلها هيتعبك بعدين؟",
-                "visual_prompt": "Close up of character looking surprised at a ticking clock, tense mood",
+                "visual_prompt": "Close-up reaction shot with wide surprised eyes looking at a glowing clock, dramatic lighting",
                 "camera_motion": "zoom_in",
                 "on_screen_text": "ليه بنأجل المهم؟",
             },
@@ -25,7 +25,7 @@ def build_local_fallback_storyboard(config: dict, run_id: str) -> dict:
                 "scene_id": 2,
                 "duration_target_sec": 5,
                 "narration": "الموضوع مش كسل وبس، عقلك بيدور على راحة سريعة دلوقتي ويهرب من الضغط.",
-                "visual_prompt": "Character sitting with phone and avoiding a pile of tasks on desk",
+                "visual_prompt": "Medium shot of character holding phone while glowing task papers float away in background",
                 "camera_motion": "pan_right",
                 "on_screen_text": "راحة سريعة ولا ضغط؟",
             },
@@ -33,16 +33,16 @@ def build_local_fallback_storyboard(config: dict, run_id: str) -> dict:
                 "scene_id": 3,
                 "duration_target_sec": 5,
                 "narration": "كل ما تأجل أكتر، المهمة بتكبر في دماغك وبتحس إنها أصعب مما هي عليه.",
-                "visual_prompt": "Task box growing larger next to thoughtful character",
-                "camera_motion": "zoom_in",
+                "visual_prompt": "Dynamic angle of a giant heavy task cube looming behind a stressed character",
+                "camera_motion": "zoom_out",
                 "on_screen_text": "التأجيل بيكبّر المشكلة",
             },
             {
                 "scene_id": 4,
                 "duration_target_sec": 5,
                 "narration": "الحل مش إنك تخلص كل حاجة مرة واحدة، الحل إنك تبدأ بخطوة صغيرة لمدة دقيقتين.",
-                "visual_prompt": "Character taking a small confident first step forward with glowing path",
-                "camera_motion": "zoom_out",
+                "visual_prompt": "Energetic shot of character stepping onto a bright illuminated path with spark particles",
+                "camera_motion": "pan_left",
                 "on_screen_text": "ابدأ بخطوة صغيرة",
             },
         ],
@@ -67,7 +67,7 @@ def build_prompt(config: dict, run_id: str) -> str:
                     "scene_id": 1,
                     "duration_target_sec": 5,
                     "narration": "نص التعليق الصوتي بالعامية المصرية",
-                    "visual_prompt": "English prompt for the scene with consistent character",
+                    "visual_prompt": "English prompt for the scene with camera angle and character action",
                     "camera_motion": "zoom_in",
                     "on_screen_text": "كلمات قليلة جداً على الشاشة",
                 }
@@ -89,10 +89,11 @@ def build_prompt(config: dict, run_id: str) -> str:
         f"- أخطاء يجب تفاديها تماماً: {mistakes}\n\n"
         "قواعد صارمة:\n"
         "1. اجعل أول مشهد (الـ Hook) يخطف الانتباه في أول 3 ثوانٍ بمفارقة أو سؤال مباشر بالعامية المصرية.\n"
-        "2. قسّم السكريبت إلى مشاهد مدة كل مشهد من 4 إلى 7 ثوانٍ بحيث يتناسب مجموعها مع المدة المستهدفة.\n"
+        "2. قسّم السكريبت إلى مشاهد مدة كل مشهد من 4 إلى 6 ثوانٍ بحيث يتناسب مجموعها مع المدة المستهدفة.\n"
         "3. اجعل حقل narration مكتوباً بعامية مصرية متقنة ومريحة للنطق (تجنب الرموز الغريبة والإيموجي والاختصارات الإنجليزية غير المنطوقة).\n"
-        "4. اجعل حقل visual_prompt باللغة الإنجليزية ويبدأ دائماً بنفس الهوية والشخصية الموصوفة في character_bible مع وصف حركة أو تعبير مختلف لكل مشهد.\n"
-        "5. أخرج النتيجة بصيغة JSON صالحة فقط.\n\n"
+        "4. اجعل حقل visual_prompt باللغة الإنجليزية ويركز على زاوية الكاميرا (close-up, medium shot, dramatic angle) وتعبير الشخصية وحركة المشهد دون تكرار نصي داخل الصورة.\n"
+        "5. نوّع حقل camera_motion بين zoom_in و zoom_out و pan_right و pan_left.\n"
+        "6. أخرج النتيجة بصيغة JSON صالحة فقط.\n\n"
         f"البنية المطلوبة:\n{schema_example}\n"
     )
 
