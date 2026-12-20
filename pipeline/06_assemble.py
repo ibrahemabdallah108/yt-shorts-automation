@@ -25,46 +25,38 @@ def split_duration(duration_sec: float) -> list[float]:
     return parts
 
 
-def build_motion_filter(motion: str, duration_sec: float) -> str:
+def build_motion_filter(motion: str, duration_sec: float, cut_idx: int) -> str:
     d = max(0.4, float(duration_sec))
-    # نرفع Canvas إلى 1.35x ثم نقص نافذة 1080x1920 متحركة بالزمن t (بالثواني)
-    up_w = int(WIDTH * 1.35)
-    up_h = int(HEIGHT * 1.35)
-    max_dx = up_w - WIDTH
-    max_dy = up_h - HEIGHT
-
-    # حركة تكبير/تصغير متدرجة عبر تغيير حجم الإطار المقتطع
-    if motion == "zoom_out":
-        # يبدأ من لقطة أقرب ويبتعد تدريجياً
-        cw = f"{WIDTH}+({up_w}-{WIDTH})*(t/{d})"
-        ch = f"{HEIGHT}+({up_h}-{HEIGHT})*(t/{d})"
+    # نرفع الصورة قليلاً حسب نوع اللقطة لإعطاء عمق بصري وحركة سلسة
+    if motion == "zoom_out" or cut_idx % 3 == 0:
+        up_w, up_h = int(WIDTH * 1.12), int(HEIGHT * 1.12)
     else:
-        # zoom_in افتراضي: يبدأ أوسع ويقترب تدريجياً
-        cw = f"{up_w}-({up_w}-{WIDTH})*(t/{d})"
-        ch = f"{up_h}-({up_h}-{HEIGHT})*(t/{d})"
+        up_w, up_h = int(WIDTH * 1.24), int(HEIGHT * 1.24)
 
+    max_x = max(0, up_w - WIDTH)
+    max_y = max(0, up_h - HEIGHT)
+
+    if max_x == 0 and max_y == 0:
+        return f"fps={FPS},trim=duration={d:.3f},setpts=PTS-STARTPTS,format=yuv420p"
+
+    # حركة x و y تعتمد على t فقط (وهو المدعوم في crop داخل FFmpeg)
     if motion == "pan_right":
-        cw = str(int(WIDTH * 1.15))
-        ch = str(int(HEIGHT * 1.15))
-        dx_limit = int(cw) - WIDTH
-        dy_limit = int(ch) - HEIGHT
-        x_expr = f"max(0,min({dx_limit},{dx_limit}*(t/{d})))"
-        y_expr = f"max(0,min({dy_limit},{dy_limit}*0.5+sin(t*4.2)*16))"
+        x_expr = f"max(0,min({max_x},{max_x}*(t/{d})))"
+        y_expr = f"max(0,min({max_y},{max_y}*0.45+sin(t*4.0)*{min(24, max_y//2)}))"
     elif motion == "pan_left":
-        cw = str(int(WIDTH * 1.15))
-        ch = str(int(HEIGHT * 1.15))
-        dx_limit = int(cw) - WIDTH
-        dy_limit = int(ch) - HEIGHT
-        x_expr = f"max(0,min({dx_limit},{dx_limit}*(1-(t/{d}))))"
-        y_expr = f"max(0,min({dy_limit},{dy_limit}*0.5+cos(t*4.2)*16))"
-    else:
-        x_expr = f"max(0,min(iw-ow,(iw-ow)*0.5+sin(t*3.8)*16))"
-        y_expr = f"max(0,min(ih-oh,(ih-oh)*0.5+cos(t*3.2)*16))"
+        x_expr = f"max(0,min({max_x},{max_x}*(1-(t/{d}))))"
+        y_expr = f"max(0,min({max_y},{max_y}*0.45+cos(t*4.0)*{min(24, max_y//2)}))"
+    elif motion == "zoom_out":
+        # بداية أقرب على الوجه ثم انزياح خفيف
+        x_expr = f"max(0,min({max_x},{max_x}*0.5+cos(t*3.5)*{min(28, max_x//2)}))"
+        y_expr = f"max(0,min({max_y},{max_y}*0.35+sin(t*3.2)*{min(24, max_y//2)}))"
+    else:  # zoom_in / حركة نشطة حول المركز
+        x_expr = f"max(0,min({max_x},{max_x}*0.5+sin(t*4.0)*{min(28, max_x//2)}))"
+        y_expr = f"max(0,min({max_y},{max_y}*0.45+cos(t*3.6)*{min(24, max_y//2)}))"
 
     return (
         f"scale={up_w}:{up_h}:flags=lanczos,fps={FPS},"
-        f"crop=w='{cw}':h='{ch}':x='{x_expr}':y='{y_expr}',"
-        f"scale={WIDTH}:{HEIGHT}:flags=lanczos,"
+        f"crop={WIDTH}:{HEIGHT}:x='{x_expr}':y='{y_expr}',"
         f"trim=duration={d:.3f},setpts=PTS-STARTPTS,format=yuv420p"
     )
 
@@ -122,7 +114,7 @@ def main() -> None:
             extract_audio_slice(scene_audio_path, cursor_sec, sub_dur, sub_audio)
 
             clip_out = clips_dir / f"clip_{global_cut_idx:02d}.mp4"
-            vf = build_motion_filter(cut_motion, sub_dur)
+            vf = build_motion_filter(cut_motion, sub_dur, global_cut_idx)
             subprocess.run(
                 [
                     "ffmpeg",
