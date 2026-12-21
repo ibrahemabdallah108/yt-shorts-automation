@@ -6,70 +6,90 @@ from google import genai
 from google.genai import types
 
 
-def build_local_fallback_storyboard(config: dict, run_id: str) -> dict:
+def load_style_config(config: dict) -> dict:
+    style_name = config.get("style_profile", "fantasy_parable").strip()
+    style_path = Path("config/styles") / f"{style_name}.json"
+    if style_path.exists():
+        return json.loads(style_path.read_text(encoding="utf-8"))
+    return {
+        "style_name": style_name,
+        "niche": config.get("niche", "قصص بالعامية المصرية"),
+        "visual_style": "expressive 3D stylized cartoon characters, dramatic lighting, 9:16 vertical framing, no text",
+        "hook_style": "بداية مشوقة ومباشرة في أول 3 ثوانٍ",
+        "pacing_rate": "+7%",
+        "max_subcut_sec": 2.4,
+    }
+
+
+def build_local_fallback_storyboard(config: dict, style_cfg: dict, run_id: str) -> dict:
+    topic = config.get("topic", "قصة قصيرة مشوقة بالعامية المصرية")
     return {
         "run_id": run_id,
-        "source": "local_fallback_due_to_503",
-        "video_title": "ليه بنأجل الحاجات المهمة رغم إننا عارفين إنها بتأذينا؟",
-        "hook_summary": "سؤال مباشر يبدأ من أول ثانية عن التاجيل والراحة المؤقتة",
+        "style_profile": style_cfg.get("style_name", "fantasy_parable"),
+        "source": "local_fallback",
+        "video_title": "لما الكل يستخف بيك واللحظة تقلب الموازين",
+        "hook_summary": "مفارقة سريعة في أول ثواني تشد المشاهد لمتابعة التطور",
         "scenes": [
             {
                 "scene_id": 1,
                 "duration_target_sec": 5,
-                "narration": "عارف ليه بتأجل الحاجة المهمة مع إنك عارف إن تأجيلها هيتعبك بعدين؟",
-                "visual_prompt": "Close-up reaction shot with wide surprised eyes looking at a glowing clock, dramatic lighting",
+                "narration": "الكل كان شايفه ولا حاجة، لحد ما حصل موقف قلب كل الحسابات.",
+                "visual_prompt": f"Close-up reaction shot showing surprise and tension, {topic}",
                 "camera_motion": "zoom_in",
-                "on_screen_text": "ليه بنأجل المهم؟",
+                "on_screen_text": "اللحظة اللي قلبت كل حاجة",
             },
             {
                 "scene_id": 2,
                 "duration_target_sec": 5,
-                "narration": "الموضوع مش كسل وبس، عقلك بيدور على راحة سريعة دلوقتي ويهرب من الضغط.",
-                "visual_prompt": "Medium shot of character holding phone while glowing task papers float away in background",
+                "narration": "كل ما يقرب من الهدف، بيقابل اختبار أصعب من اللي قبله.",
+                "visual_prompt": "Medium shot moving forward in a moody environment with dramatic rim light",
                 "camera_motion": "pan_right",
-                "on_screen_text": "راحة سريعة ولا ضغط؟",
+                "on_screen_text": "اختبار أصعب",
             },
             {
                 "scene_id": 3,
                 "duration_target_sec": 5,
-                "narration": "كل ما تأجل أكتر، المهمة بتكبر في دماغك وبتحس إنها أصعب مما هي عليه.",
-                "visual_prompt": "Dynamic angle of a giant heavy task cube looming behind a stressed character",
+                "narration": "اللي استهانوا بيه كانوا مستنيين يقع، بس هو كان لسه بيبدأ.",
+                "visual_prompt": "Low-angle dramatic shot looking up at the character as lighting brightens",
                 "camera_motion": "zoom_out",
-                "on_screen_text": "التأجيل بيكبّر المشكلة",
+                "on_screen_text": "البداية الحقيقية",
             },
             {
                 "scene_id": 4,
                 "duration_target_sec": 5,
-                "narration": "الحل مش إنك تخلص كل حاجة مرة واحدة، الحل إنك تبدأ بخطوة صغيرة لمدة دقيقتين.",
-                "visual_prompt": "Energetic shot of character stepping onto a bright illuminated path with spark particles",
+                "narration": "والنتيجة في الآخر صدمت الكل، واللي جاي أخطر.",
+                "visual_prompt": "Dynamic cliffhanger framing with intense eyes and glowing highlights",
                 "camera_motion": "pan_left",
-                "on_screen_text": "ابدأ بخطوة صغيرة",
+                "on_screen_text": "الصدمة في الآخر",
             },
         ],
     }
 
 
-def build_prompt(config: dict, run_id: str) -> str:
-    niche = config.get("niche", "")
+def build_prompt(config: dict, style_cfg: dict, run_id: str) -> str:
+    niche = config.get("niche") or style_cfg.get("niche", "")
     topic = config.get("topic", "")
     duration = config.get("target_duration_sec", 55)
     char_bible = config.get("character_bible", "")
+    visual_style = style_cfg.get("visual_style", "")
+    hook_style = style_cfg.get("hook_style", "")
     insight = config.get("competitor_insight", "")
     mistakes = json.dumps(config.get("avoided_mistakes", []), ensure_ascii=False)
 
     schema_example = json.dumps(
         {
             "run_id": run_id,
+            "style_profile": style_cfg.get("style_name", "fantasy_parable"),
             "video_title": "عنوان جذاب قصير",
             "hook_summary": "ملخص فكرة أول 3 ثوانٍ",
             "scenes": [
                 {
                     "scene_id": 1,
                     "duration_target_sec": 5,
-                    "narration": "نص التعليق الصوتي بالعامية المصرية",
-                    "visual_prompt": "English prompt for the scene with camera angle and character action",
+                    "narration": "جملة قصيرة ومباشرة بالعامية المصرية",
+                    "visual_prompt": "Detailed English scene description with camera angle, character emotion, and setting",
                     "camera_motion": "zoom_in",
-                    "on_screen_text": "كلمات قليلة جداً على الشاشة",
+                    "on_screen_text": "كلمات قليلة جداً",
                 }
             ],
         },
@@ -78,22 +98,25 @@ def build_prompt(config: dict, run_id: str) -> str:
     )
 
     return (
-        "أنت كاتب سيناريو ومخرج أنيميشن محترف لفيديوهات YouTube Shorts بالعامية المصرية الطبيعية والسلسة.\n"
-        "اكتب سكريبتاً مشوقاً ومتقناً جداً بالعامية المصرية دون أي أخطاء لغوية أو إملائية، وبجمل قصيرة واضحة يسهل نطقها صوتياً بدون تعثر.\n\n"
+        "أنت كاتب سيناريو ومخرج قصص بصرية قصيرة (YouTube Shorts / Reels) بالعامية المصرية الطبيعية.\n"
+        "اكتب سكريبتاً مشوقاً بجمل قصيرة وواضحة يسهل نطقها بالعامية المصرية دون تعثر أو رموز غريبة.\n\n"
         "بيانات العمل:\n"
+        f"- الستايل: {style_cfg.get('style_name', '')}\n"
         f"- المجال: {niche}\n"
         f"- الفكرة: {topic}\n"
+        f"- أسلوب الـ Hook: {hook_style}\n"
         f"- المدة المستهدفة بالثواني: {duration}\n"
-        f"- وصف الشخصية الثابتة في كل المشاهد: {char_bible}\n"
+        f"- هوية الشخصية الثابتة: {char_bible}\n"
+        f"- الطابع البصري للستايل: {visual_style}\n"
         f"- خلاصة نجاح المنافسين: {insight}\n"
-        f"- أخطاء يجب تفاديها تماماً: {mistakes}\n\n"
+        f"- أخطاء يجب تفاديها: {mistakes}\n\n"
         "قواعد صارمة:\n"
-        "1. اجعل أول مشهد (الـ Hook) يخطف الانتباه في أول 3 ثوانٍ بمفارقة أو سؤال مباشر بالعامية المصرية.\n"
-        "2. قسّم السكريبت إلى مشاهد مدة كل مشهد من 4 إلى 6 ثوانٍ بحيث يتناسب مجموعها مع المدة المستهدفة.\n"
-        "3. اجعل حقل narration مكتوباً بعامية مصرية متقنة ومريحة للنطق (تجنب الرموز الغريبة والإيموجي والاختصارات الإنجليزية غير المنطوقة).\n"
-        "4. اجعل حقل visual_prompt باللغة الإنجليزية ويركز على زاوية الكاميرا (close-up, medium shot, dramatic angle) وتعبير الشخصية وحركة المشهد دون تكرار نصي داخل الصورة.\n"
-        "5. نوّع حقل camera_motion بين zoom_in و zoom_out و pan_right و pan_left.\n"
-        "6. أخرج النتيجة بصيغة JSON صالحة فقط.\n\n"
+        "1. اجعل أول مشهد يبدأ فوراً بالـ Hook دون أي مقدمات.\n"
+        "2. اجعل كل مشهد 4 إلى 6 ثوانٍ مع تصاعد واضح في الأحداث ونقاط تحول مشوقة.\n"
+        "3. اجعل narration بالعامية المصرية السلسة وبجمل قصيرة مناسبة لملف الترجمة SRT.\n"
+        "4. اجعل visual_prompt بالإنجليزية ويصف زاوية الكاميرا وتعبير الشخصية والمكان بدون نصوص مدمجة داخل الصورة.\n"
+        "5. نوّع camera_motion بين zoom_in و zoom_out و pan_right و pan_left.\n"
+        "6. أخرج JSON صالحاً فقط.\n\n"
         f"البنية المطلوبة:\n{schema_example}\n"
     )
 
@@ -103,56 +126,55 @@ def generate_script_text(client: genai.Client, prompt: str) -> str | None:
     candidates: list[str] = []
     if env_model:
         candidates.append(env_model)
-    if "gemini-3.5-flash-lite" not in candidates:
-        candidates.append("gemini-3.5-flash-lite")
+    for m in ["gemini-2.5-flash", "gemini-3.5-flash-lite"]:
+        if m not in candidates:
+            candidates.append(m)
 
     for model_name in candidates:
-        for attempt in range(1, 4):
+        for attempt in range(1, 3):
             try:
                 response = client.models.generate_content(
                     model=model_name,
                     contents=prompt,
                     config=types.GenerateContentConfig(
                         response_mime_type="application/json",
-                        temperature=0.6,
+                        temperature=0.65,
                     ),
                 )
                 text = (response.text or "").strip()
                 if text:
-                    print(f"Succeeded using model '{model_name}' on attempt {attempt}.")
+                    print(f"Script generated via '{model_name}' (attempt {attempt}).")
                     return text
             except Exception as exc:
                 err_str = str(exc)
-                print(f"Model '{model_name}' attempt {attempt} failed: {err_str}")
+                print(f"Script model '{model_name}' attempt {attempt} failed: {err_str}")
                 if "404" in err_str or "NOT_FOUND" in err_str:
                     break
-                if attempt < 3:
-                    time.sleep(2 * attempt)
-
+                time.sleep(2 * attempt)
     return None
 
 
 def main() -> None:
-    api_key = os.environ.get("GEMINI_API_KEY")
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY environment variable is missing.")
 
-    config_path = Path("config/topic_input.json")
-    config = json.loads(config_path.read_text(encoding="utf-8"))
-
+    config = json.loads(Path("config/topic_input.json").read_text(encoding="utf-8"))
+    style_cfg = load_style_config(config)
     run_id = config.get("run_id", "video_001")
+
     out_dir = Path("runs") / run_id
     out_dir.mkdir(parents=True, exist_ok=True)
 
     client = genai.Client(api_key=api_key)
-    prompt = build_prompt(config, run_id)
+    prompt = build_prompt(config, style_cfg, run_id)
 
     raw_text = generate_script_text(client, prompt)
     if raw_text:
         storyboard = json.loads(raw_text)
     else:
-        print("All live API attempts unavailable; using local fallback storyboard so pipeline continues.")
-        storyboard = build_local_fallback_storyboard(config, run_id)
+        print("Using local fallback storyboard.")
+        storyboard = build_local_fallback_storyboard(config, style_cfg, run_id)
 
     storyboard_path = out_dir / "storyboard.json"
     storyboard_path.write_text(
