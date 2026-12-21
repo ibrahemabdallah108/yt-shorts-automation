@@ -10,22 +10,14 @@ WIDTH = 1080
 HEIGHT = 1920
 
 
-def generate_fallback_character_card(out_path: Path, index: int) -> None:
-    palette = [
-        (22, 27, 46),
-        (36, 22, 48),
-        (16, 44, 46),
-        (46, 26, 20),
+def generate_fallback_scene_card(out_path: Path, index: int) -> None:
+    palettes = [
+        ((20, 24, 42), (250, 204, 21)),
+        ((38, 20, 46), (56, 189, 248)),
+        ((15, 42, 44), (251, 146, 60)),
+        ((44, 24, 20), (74, 222, 128)),
     ]
-    accent_palette = [
-        (250, 204, 21),
-        (56, 189, 248),
-        (251, 146, 60),
-        (74, 222, 128),
-    ]
-    bg = palette[index % len(palette)]
-    accent = accent_palette[index % len(accent_palette)]
-
+    bg, accent = palettes[index % len(palettes)]
     img = Image.new("RGB", (WIDTH, HEIGHT), bg)
     draw = ImageDraw.Draw(img)
 
@@ -73,17 +65,25 @@ def generate_ai_scene_image(client: genai.Client, prompt: str, out_path: Path, s
                 if attempt < 2:
                     time.sleep(2 * attempt)
 
-    generate_fallback_character_card(out_path, idx)
+    generate_fallback_scene_card(out_path, idx)
 
 
 def main() -> None:
-    api_key = os.environ.get("GEMINI_API_KEY")
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY environment variable is missing.")
 
     config = json.loads(Path("config/topic_input.json").read_text(encoding="utf-8"))
+    style_name = config.get("style_profile", "fantasy_parable")
+    style_path = Path("config/styles") / f"{style_name}.json"
+    style_cfg = json.loads(style_path.read_text(encoding="utf-8")) if style_path.exists() else {}
+
     run_id = config.get("run_id", "video_001")
     character_bible = config.get("character_bible", "")
+    visual_style = style_cfg.get(
+        "visual_style",
+        "expressive 3D stylized cartoon characters, dramatic lighting, 9:16 vertical framing, no text",
+    )
 
     out_dir = Path("runs") / run_id
     assets_dir = out_dir / "assets"
@@ -97,8 +97,9 @@ def main() -> None:
         scene_id = int(scene["scene_id"])
         scene_prompt = scene.get("visual_prompt", "").strip()
         full_prompt = (
-            f"{character_bible}. Scene action and framing: {scene_prompt}. "
-            "Strict 9:16 vertical mobile composition, expressive storytelling, crisp outlines, no text, no watermarks."
+            f"{visual_style}. Character identity: {character_bible}. "
+            f"Scene framing and action: {scene_prompt}. "
+            "Vertical 9:16 composition, no text, no captions, no watermarks."
         )
         target_png = assets_dir / f"scene_{scene_id:02d}.png"
         generate_ai_scene_image(client, full_prompt, target_png, scene_id, idx)
