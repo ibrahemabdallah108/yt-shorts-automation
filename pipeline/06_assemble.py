@@ -5,19 +5,19 @@ from pathlib import Path
 WIDTH = 1080
 HEIGHT = 1920
 FPS = 30
-MAX_SUBCUT_SEC = 2.6
 
 
-def split_duration(duration_sec: float) -> list[float]:
+def split_duration(duration_sec: float, max_subcut_sec: float) -> list[float]:
     total = max(0.5, float(duration_sec))
-    if total <= MAX_SUBCUT_SEC + 0.4:
+    max_cut = max(1.2, float(max_subcut_sec))
+    if total <= max_cut + 0.4:
         return [round(total, 3)]
 
     parts: list[float] = []
     remaining = total
-    while remaining > MAX_SUBCUT_SEC + 0.35:
-        parts.append(round(MAX_SUBCUT_SEC, 3))
-        remaining = round(remaining - MAX_SUBCUT_SEC, 3)
+    while remaining > max_cut + 0.35:
+        parts.append(round(max_cut, 3))
+        remaining = round(remaining - max_cut, 3)
     if remaining >= 0.4:
         parts.append(round(remaining, 3))
     elif parts:
@@ -27,7 +27,6 @@ def split_duration(duration_sec: float) -> list[float]:
 
 def build_motion_filter(motion: str, duration_sec: float, cut_idx: int) -> str:
     d = max(0.4, float(duration_sec))
-    # نرفع الصورة قليلاً حسب نوع اللقطة لإعطاء عمق بصري وحركة سلسة
     if motion == "zoom_out" or cut_idx % 3 == 0:
         up_w, up_h = int(WIDTH * 1.12), int(HEIGHT * 1.12)
     else:
@@ -39,7 +38,6 @@ def build_motion_filter(motion: str, duration_sec: float, cut_idx: int) -> str:
     if max_x == 0 and max_y == 0:
         return f"fps={FPS},trim=duration={d:.3f},setpts=PTS-STARTPTS,format=yuv420p"
 
-    # حركة x و y تعتمد على t فقط (وهو المدعوم في crop داخل FFmpeg)
     if motion == "pan_right":
         x_expr = f"max(0,min({max_x},{max_x}*(t/{d})))"
         y_expr = f"max(0,min({max_y},{max_y}*0.45+sin(t*4.0)*{min(24, max_y//2)}))"
@@ -47,10 +45,9 @@ def build_motion_filter(motion: str, duration_sec: float, cut_idx: int) -> str:
         x_expr = f"max(0,min({max_x},{max_x}*(1-(t/{d}))))"
         y_expr = f"max(0,min({max_y},{max_y}*0.45+cos(t*4.0)*{min(24, max_y//2)}))"
     elif motion == "zoom_out":
-        # بداية أقرب على الوجه ثم انزياح خفيف
         x_expr = f"max(0,min({max_x},{max_x}*0.5+cos(t*3.5)*{min(28, max_x//2)}))"
         y_expr = f"max(0,min({max_y},{max_y}*0.35+sin(t*3.2)*{min(24, max_y//2)}))"
-    else:  # zoom_in / حركة نشطة حول المركز
+    else:
         x_expr = f"max(0,min({max_x},{max_x}*0.5+sin(t*4.0)*{min(28, max_x//2)}))"
         y_expr = f"max(0,min({max_y},{max_y}*0.45+cos(t*3.6)*{min(24, max_y//2)}))"
 
@@ -84,8 +81,12 @@ def extract_audio_slice(src_audio: Path, start_sec: float, dur_sec: float, dst_a
 
 def main() -> None:
     config = json.loads(Path("config/topic_input.json").read_text(encoding="utf-8"))
-    run_id = config.get("run_id", "video_001")
+    style_name = config.get("style_profile", "fantasy_parable")
+    style_path = Path("config/styles") / f"{style_name}.json"
+    style_cfg = json.loads(style_path.read_text(encoding="utf-8")) if style_path.exists() else {}
+    max_subcut_sec = float(style_cfg.get("max_subcut_sec", 2.4))
 
+    run_id = config.get("run_id", "video_001")
     out_dir = Path("runs") / run_id
     clips_dir = out_dir / "clips"
     clips_dir.mkdir(parents=True, exist_ok=True)
@@ -105,7 +106,7 @@ def main() -> None:
         img_path = out_dir / "assets" / f"scene_{scene_id:02d}.png"
 
         base_motion = motion_map.get(scene_id) or motions_cycle[idx % len(motions_cycle)]
-        sub_durations = split_duration(scene_duration)
+        sub_durations = split_duration(scene_duration, max_subcut_sec)
         cursor_sec = 0.0
 
         for sub_i, sub_dur in enumerate(sub_durations):
@@ -171,7 +172,7 @@ def main() -> None:
         ],
         check=True,
     )
-    print(f"Assembled final Shorts video with {len(clip_paths)} active cuts at {final_video}")
+    print(f"Assembled final Shorts video ({style_name}) with {len(clip_paths)} cuts at {final_video}")
     print(f"Separate subtitles file available at {out_dir / 'subtitles.srt'}")
 
 
