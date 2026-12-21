@@ -1,14 +1,15 @@
 {
   "run_id": "video_001",
-  "niche": "قصص وتحليلات نفسية واجتماعية بالعامية المصرية",
-  "topic": "ليه بنأجل الحاجات المهمة رغم إننا عارفين إن ده بيأذينا؟",
+  "style_profile": "fantasy_parable",
+  "topic": "شخصية رمزية بسيطة بيتعامل معاها الكل باستخفاف لحد ما يظهر السر الحقيقي في اختبار صعب",
   "target_duration_sec": 55,
   "egyptian_voice": "ar-EG-SalmaNeural",
-  "character_bible": "2D bold-outlined cartoon character, expressive eyes and clear emotions, vibrant contrasting colors with soft lighting and subtle atmospheric particles, consistent outfit and facial features across scenes, clean vertical 9:16 framing, no text inside image",
-  "competitor_insight": "الفيديوهات الناجحة بتدخل في صلب المشكلة في أول 3 ثواني، وتقسم الفكرة لنقاط قصيرة سريعة مع تغيير زاوية الرؤية وحركة مستمرة.",
+  "fallback_egyptian_voice": "ar-EG-ShakirNeural",
+  "character_bible": "Consistent main character across all scenes with clear facial expressions, distinct outfit, and expressive eyes",
+  "competitor_insight": "بداية صادمة في أول 3 ثوانٍ، تقطيع سريع، تصاعد للأحداث كل بضع ثوانٍ، ونهاية مشوقة",
   "avoided_mistakes": [
-    "مقدمة طويلة أو ترحيب تقليدي قبل الفكرة",
-    "استخدام فصحى رسمية ثقيلة أو جمل طويلة معقدة",
-    "مشهد ثابت ممل بدون تقطيع أو حركة كاميرا واضحة"
+    "مقدمة طويلة أو كلام تقليدي ممل",
+    "جمل طويلة معقدة أو فصحى ثقيلة",
+    "لقطات ثابتة طويلة بدون حركة أو تنوع"
   ]
 }
